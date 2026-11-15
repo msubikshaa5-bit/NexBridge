@@ -1,0 +1,17 @@
+NEXBRIDGE BACKEND SETUP
+
+1. Open the backend folder in terminal:
+   cd backend
+2. Copy environment file:
+   Copy-Item .env.example .env
+3. Edit backend/.env and enter your MongoDB Atlas connection string and a JWT_SECRET with at least 32 characters.
+4. Install and start backend:
+   npm install
+   npm run dev
+5. Open a second terminal in the nexbridge-frontend folder and run:
+   npm install
+   npm run dev
+6. Open the Vite URL, register as Student or Alumni, then log out and log in again.
+
+Backend health check: http://localhost:5000/api/health
+See backend/README.md for full instructions and optional admin creation.

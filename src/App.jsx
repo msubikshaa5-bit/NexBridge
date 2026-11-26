@@ -4,6 +4,7 @@ import Layout from './components/Layout.jsx';
 import Landing from './pages/Landing.jsx';
 import Auth from './pages/Auth.jsx';
 import Dashboard from './pages/Dashboard.jsx';
+import ExploreStudents from './pages/ExploreStudents.jsx';
 import Alumni from './pages/Alumni.jsx';
 import { MyRequests, Inbox } from './pages/Mentorship.jsx';
 import Jobs, { PostJob, MyPosts } from './pages/Jobs.jsx';
@@ -30,6 +31,7 @@ export default function App() {
       <Route path="/app" element={user ? <Layout /> : <Navigate to="/login" replace />}>
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="explore-students" element={<Only role="alumni"><ExploreStudents /></Only>} />
         <Route path="jobs" element={<Jobs />} />
         <Route path="notifications" element={<Notifications />} />
         <Route path="profile" element={<Profile />} />

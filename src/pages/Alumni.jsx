@@ -1,81 +1,96 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.jsx';
-import { ALUMNI } from '../data/demo.js';
 import { Emp, PageHead } from '../components/ui.jsx';
 import { grad, ini } from '../utils.js';
 import { RequestMockModal } from './Mock.jsx';
 
-const uniq = (k) => [...new Set(ALUMNI.map((a) => a[k]))].sort();
+const skillsOf = (alumni) => (alumni.skills || '').split(',').map((skill) => skill.trim()).filter(Boolean);
 
 function ProfileModal({ a }) {
   const { closeModal } = useApp();
+  const skills = skillsOf(a);
   return (
     <>
-      <div className="row"><div className="av">{ini(a.n)}</div><div><h2 style={{ margin: 0 }}>{a.n}</h2><div className="mu">{a.r} at {a.c}</div></div></div>
-      <p style={{ margin: '14px 0' }}>Batch of {a.y}</p>
-      <div>{a.s.map((s) => <span key={s} className="tag">{s}</span>)}</div>
+      <div className="row">{a.photo ? <img className="av" src={a.photo} alt="" /> : <div className="av">{ini(a.name)}</div>}<div><h2 style={{ margin: 0 }}>{a.name}</h2><div className="mu">{a.jobrole || a.headline || 'Alumni'}{a.company ? ` at ${a.company}` : ''}</div></div></div>
+      {a.year && <p style={{ margin: '14px 0' }}>Batch of {a.year}</p>}
+      {a.bio && <p>{a.bio}</p>}
+      <div>{skills.map((skill) => <span key={skill} className="tag">{skill}</span>)}</div>
       <div className="row" style={{ marginTop: 18, justifyContent: 'flex-end' }}><button className="btn o" onClick={closeModal}>Close</button></div>
     </>
   );
 }
 
-function MentorModal({ a }) {
-  const { closeModal, setReqs, notify, toast } = useApp();
-  const [m, setM] = useState('');
-  const [e, setE] = useState('');
-  const send = () => {
-    if (m.trim().length < 10) return setE('Please write at least 10 characters');
-    // TODO(api): POST the mentorship request, then update state from the response
-    setReqs((r) => [...r, { aid: a.id, status: 'pending', msg: m.trim() }]);
-    notify(`Mentorship request sent to ${a.n}`);
-    closeModal();
-    toast('Mentorship request sent');
-  };
-  return (
-    <>
-      <h2>Request {a.n}</h2>
-      <label>Message</label>
-      <textarea rows="4" value={m} onChange={(x) => setM(x.target.value)} placeholder="Tell them what you need guidance on" />
-      <div className="err">{e}</div>
-      <div className="row" style={{ marginTop: 12, justifyContent: 'flex-end' }}><button className="btn o" onClick={closeModal}>Cancel</button><button className="btn" onClick={send}>Send request</button></div>
-    </>
-  );
-}
-
 export default function Alumni() {
-  const { reqs, openModal } = useApp();
+  const { reqs, openModal, alumni, alumniLoading, alumniError, loadAlumni, loadStudentMentorshipRequests, createMentorshipRequest, toast } = useApp();
   const [f, setF] = useState({ q: '', c: '', r: '', y: '' });
+  const [requesting, setRequesting] = useState({});
+  const [requestsLoading, setRequestsLoading] = useState(true);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const list = ALUMNI.filter((a) => (!f.q || a.n.toLowerCase().includes(f.q.toLowerCase())) && (!f.c || a.c === f.c) && (!f.r || a.r === f.r) && (!f.y || String(a.y) === f.y));
-  const Sel = ({ k, label }) => <select value={f[k]} onChange={set(k)}><option value="">{label}</option>{uniq(k).map((v) => <option key={v}>{v}</option>)}</select>;
+  useEffect(() => {
+    loadAlumni();
+    let active = true;
+    loadStudentMentorshipRequests()
+      .catch((error) => toast(error.message))
+      .finally(() => { if (active) setRequestsLoading(false); });
+    return () => { active = false; };
+  }, [loadAlumni, loadStudentMentorshipRequests, toast]);
+  const requestMentorship = async (alumniId) => {
+    setRequesting((current) => ({ ...current, [alumniId]: true }));
+    try {
+      await createMentorshipRequest(alumniId);
+      toast('Mentorship request sent');
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      setRequesting((current) => ({ ...current, [alumniId]: false }));
+    }
+  };
+  const list = (alumni || []).filter((a) => (!f.q || a.name.toLowerCase().includes(f.q.toLowerCase()))
+    && (!f.c || a.company === f.c)
+    && (!f.r || (a.jobrole || a.headline) === f.r)
+    && (!f.y || String(a.year) === f.y));
+  const values = {
+    c: [...new Set((alumni || []).map((a) => a.company).filter(Boolean))].sort(),
+    r: [...new Set((alumni || []).map((a) => a.jobrole || a.headline).filter(Boolean))].sort(),
+    y: [...new Set((alumni || []).map((a) => a.year).filter(Boolean))].sort()
+  };
+  const Sel = ({ k, label }) => <select value={f[k]} onChange={set(k)}><option value="">{label}</option>{values[k].map((v) => <option key={v}>{v}</option>)}</select>;
   return (
     <>
-      <PageHead icon="🔎" title="Alumni Directory" sub={`${list.length} mentors ready to guide you`} />
+      <PageHead icon="🔎" title="Find Alumni" sub={`${list.length} registered alumni available`} />
       <div className="fl">
         <input placeholder="🔍 Search by name" value={f.q} onChange={set('q')} />
         <Sel k="c" label="All companies" /><Sel k="r" label="All roles" /><Sel k="y" label="All years" />
       </div>
-      <div className="grid">
-        {list.map((a) => {
-          const rq = reqs.find((r) => r.aid === a.id);
-          return (
-            <div key={a.id} className="card h ac2">
-              <div className="cv" style={{ background: grad(a.n) }} />
-              <div className="av big2">{ini(a.n)}</div>
-              <h3>{a.n}</h3>
-              <div className="mu">{a.r} at <b>{a.c}</b></div>
-              <div className="mu" style={{ margin: '4px 0 10px' }}>🎓 Batch of {a.y}</div>
-              <div>{a.s.map((s) => <span key={s} className="tag">{s}</span>)}</div>
-              <div className="row wrap" style={{ marginTop: 14 }}>
-                <button className="btn sm o" onClick={() => openModal(<ProfileModal a={a} />)}>View</button>
-                <button className="btn sm o" onClick={() => openModal(<RequestMockModal aid={a.id} />)}>🎤 Mock</button>
-                {rq ? <span className={'tag ' + rq.status}>{rq.status}</span> : <button className="btn sm" onClick={() => openModal(<MentorModal a={a} />)}>Request mentorship</button>}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      {!list.length && <Emp icon="🔍" title="No alumni found" text="Try changing or clearing your filters." />}
+      {alumniLoading ? <p className="mu">Loading registered alumni...</p>
+        : alumniError ? <div className="card err">{alumniError}</div>
+          : <div className="grid">
+            {list.map((a) => {
+              const skills = skillsOf(a);
+              const role = a.jobrole || a.headline || 'Alumni';
+              const rq = reqs.find((r) => r.aid === a.id);
+              return (
+                <div key={a.id} className="card h ac2">
+                  <div className="cv" style={{ background: grad(a.name) }} />
+                  {a.photo ? <img className="av big2" src={a.photo} alt="" /> : <div className="av big2">{ini(a.name)}</div>}
+                  <h3>{a.name}</h3>
+                  <div className="mu">{role}{a.company && <> at <b>{a.company}</b></>}</div>
+                  {a.year && <div className="mu" style={{ margin: '4px 0 10px' }}>🎓 Batch of {a.year}</div>}
+                  <div>{skills.map((skill) => <span key={skill} className="tag">{skill}</span>)}</div>
+                  <div className="row wrap" style={{ marginTop: 14 }}>
+                    <button className="btn sm o" onClick={() => openModal(<ProfileModal a={a} />)}>View</button>
+                    <button className="btn sm o" onClick={() => openModal(<RequestMockModal aid={a.id} />)}>🎤 Mock</button>
+                    {rq?.status === 'accepted'
+                      ? <span className="tag accepted">Connected</span>
+                      : rq?.status === 'pending'
+                        ? <span className="tag pending">Requested</span>
+                        : <button className="btn sm" disabled={requesting[a.id] || requestsLoading} onClick={() => requestMentorship(a.id)}>{requesting[a.id] ? 'Sending...' : requestsLoading ? 'Loading...' : 'Request Mentorship'}</button>}
+                  </div>
+                </div>
+              );
+            })}
+            {!list.length && <Emp icon="🔍" title="No alumni found" text="Try changing or clearing your filters." />}
+          </div>}
     </>
   );
 }

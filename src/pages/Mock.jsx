@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.jsx';
-import { ALUMNI, FBL, TOPICS } from '../data/demo.js';
+import { FBL, TOPICS } from '../data/demo.js';
 import { Chip, Emp, PageHead, useConfirm } from '../components/ui.jsx';
 import { fmt, ini, mtc, stars, today } from '../utils.js';
 
@@ -12,48 +12,55 @@ export function useJoin() {
 }
 
 // Student: request (no date: the alumni picks the slot)
-export function RequestMockModal({ aid = 0 }) {
-  const { closeModal, setMocks, user, notify, toast } = useApp();
-  const [a, setA] = useState(aid || ALUMNI[0].id);
+export function RequestMockModal({ aid = '' }) {
+  const { closeModal, setMocks, user, notify, toast, alumni, alumniLoading, alumniError, loadAlumni } = useApp();
+  const [a, setA] = useState(aid);
   const [topic, setTopic] = useState(TOPICS[0]);
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
+  useEffect(() => { loadAlumni(); }, [loadAlumni]);
+  useEffect(() => {
+    if (alumni?.length && !alumni.some((item) => item.id === a)) {
+      setA(aid && alumni.some((item) => item.id === aid) ? aid : alumni[0].id);
+    }
+  }, [a, aid, alumni]);
+  const selected = alumni?.find((item) => item.id === a);
   const send = () => {
     if (note.trim().length < 5) return setErr('Tell the alumni what you want to practice');
-    const al = ALUMNI.find((x) => x.id === +a);
-    // TODO(api): POST /api/mock-interviews (proposed) instead of local state
-    setMocks((m) => [{ id: Date.now(), aid: +a, who: user.name, topic, note: note.trim(), status: 'pending', chat: [] }, ...m]);
-    notify(`Mock interview request sent to ${al.n}`);
+    if (!selected) return setErr('Select a registered alumni mentor');
+    setMocks((m) => [{ id: Date.now(), aid: selected.id, who: user.name, topic, note: note.trim(), status: 'pending', chat: [] }, ...m]);
+    notify(`Mock interview request sent to ${selected.name}`);
     closeModal();
-    toast('Request sent to ' + al.n);
+    toast('Request sent to ' + selected.name);
   };
   return (
     <>
       <h2>Request mock interview</h2>
       <label>Alumni mentor</label>
-      <select value={a} onChange={(e) => setA(e.target.value)}>{ALUMNI.map((x) => <option key={x.id} value={x.id}>{x.n} · {x.r}, {x.c}</option>)}</select>
+      {alumni?.length
+        ? <select value={a} onChange={(e) => setA(e.target.value)}>{alumni.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.jobrole || item.headline || 'Alumni'}{item.company ? `, ${item.company}` : ''}</option>)}</select>
+        : <p className="mu">{alumniLoading ? 'Loading registered alumni...' : alumniError || 'No registered alumni available.'}</p>}
       <label>Interview topic</label>
       <select value={topic} onChange={(e) => setTopic(e.target.value)}>{TOPICS.map((t) => <option key={t}>{t}</option>)}</select>
       <label>What do you want to practice?</label>
       <textarea rows="3" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Role you are preparing for, anything specific..." />
       <div className="err">{err}</div>
-      <div className="row" style={{ marginTop: 12, justifyContent: 'flex-end' }}><button className="btn o" onClick={closeModal}>Cancel</button><button className="btn" onClick={send}>Send request</button></div>
+      <div className="row" style={{ marginTop: 12, justifyContent: 'flex-end' }}><button className="btn o" onClick={closeModal}>Cancel</button><button className="btn" disabled={!selected} onClick={send}>Send request</button></div>
     </>
   );
 }
 
 // Alumni: choose the date and time. The interview happens inside the platform.
 function ScheduleModal({ m }) {
-  const { closeModal, updateMock, notify, toast } = useApp();
+  const { closeModal, updateMock, notify, toast, user } = useApp();
   const [d, setD] = useState(m.date || '');
   const [t, setT] = useState(m.time || '');
   const [err, setErr] = useState('');
   const go = () => {
     if (!d || !t) return setErr('Select both date and time');
     if (new Date(`${d}T${t}`) < new Date()) return setErr('Choose a future time');
-    const a = ALUMNI.find((x) => x.id === m.aid);
     updateMock(m.id, { status: 'scheduled', date: d, time: t });
-    notify(`${a.n} scheduled your ${m.topic} mock interview on ${fmt(d, t)}`);
+    notify(`${user.name} scheduled your ${m.topic} mock interview on ${fmt(d, t)}`);
     closeModal();
     toast('Scheduled. Student notified');
   };
@@ -72,7 +79,7 @@ function ScheduleModal({ m }) {
 
 // Alumni: feedback after the interview
 export function FeedbackModal({ m, onDone }) {
-  const { closeModal, updateMock, notify, toast } = useApp();
+  const { closeModal, updateMock, notify, toast, user } = useApp();
   const [sc, setSc] = useState(FBL.map(() => 3));
   const [str, setStr] = useState('');
   const [imp, setImp] = useState('');
@@ -81,10 +88,9 @@ export function FeedbackModal({ m, onDone }) {
   const [err, setErr] = useState('');
   const submit = () => {
     if (str.trim().length < 5 || imp.trim().length < 5) return setErr('Please write strengths and areas to improve');
-    const a = ALUMNI.find((x) => x.id === m.aid);
     // TODO(api): POST /api/mock-interviews/:id/feedback (proposed)
     updateMock(m.id, { fb: { sc: FBL.map((l, i) => [l, sc[i]]), str: str.trim(), imp: imp.trim(), cm: cm.trim(), rec } });
-    notify(`${a.n} shared feedback on your ${m.topic} mock interview`);
+    notify(`${user.name} shared feedback on your ${m.topic} mock interview`);
     closeModal();
     toast('Feedback submitted');
     onDone?.();
@@ -114,16 +120,18 @@ export function FeedbackModal({ m, onDone }) {
 const COL = { pending: '#d97706', scheduled: 'var(--pr)', completed: 'var(--ok)', declined: 'var(--er)' };
 
 function MockCard({ m, al }) {
-  const { openModal, updateMock, setMocks, notify, toast } = useApp();
+  const { openModal, updateMock, setMocks, notify, toast, user, alumni } = useApp();
   const confirm = useConfirm();
   const join = useJoin();
-  const a = ALUMNI.find((x) => x.id === m.aid);
-  const nm = al ? m.who : a.n;
+  const a = user.role === 'alumni' ? user : alumni?.find((item) => item.id === m.aid);
+  const alumniName = a?.name || 'Alumni mentor';
+  const alumniRole = a?.jobrole || a?.headline || 'Alumni';
+  const nm = al ? m.who : alumniName;
   const fb = m.fb;
   const dt = m.date ? new Date(`${m.date}T${m.time || '00:00'}`) : null;
   const decline = () => confirm('Decline request', 'Decline this mock interview request?', () => {
     updateMock(m.id, { status: 'declined' });
-    notify(`${a.n} could not take your ${m.topic} mock interview request`);
+    notify(`${user.name} could not take your ${m.topic} mock interview request`);
     toast('Request declined');
   });
   const cancel = () => confirm('Cancel request', 'Cancel this mock interview?', () => { setMocks((l) => l.filter((x) => x.id !== m.id)); toast('Request cancelled'); });
@@ -132,7 +140,7 @@ function MockCard({ m, al }) {
       <div className="row sp wrap">
         <div className="row">
           {dt && m.status !== 'declined' ? <div className="db"><b>{dt.getDate()}</b><span>{dt.toLocaleString('en-IN', { month: 'short' })}</span></div> : <div className="av">{ini(nm)}</div>}
-          <div><h3>{nm}</h3><div className="mu">{al ? 'Requested: ' + a.n : `${a.r} · ${a.c}`}</div></div>
+          <div><h3>{nm}</h3><div className="mu">{al ? 'Requested: ' + alumniName : `${alumniRole}${a?.company ? ` · ${a.company}` : ''}`}</div></div>
         </div>
         <span className={'tag ' + mtc(m.status)}>{m.status === 'completed' && !fb ? 'awaiting feedback' : m.status}</span>
       </div>

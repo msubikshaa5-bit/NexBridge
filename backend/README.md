@@ -45,9 +45,16 @@ Open `http://localhost:5000/api/health`; it should return `{ "status": "ok", "se
 - `POST /api/auth/login` body: `{ "email", "password", "role" }`
 - `GET /api/auth/me` (Bearer token required)
 - `GET /api/profile` (Bearer token required)
-- `PUT /api/profile` (Bearer token required; profile fields only)
+- `PUT /api/profile` (Bearer token required; JSON profile fields only; omitted fields remain unchanged). Editable fields: `name`, `headline`, `location`, `phone`, `linkedin`, `github`, `portfolio`, `dept`, `year`, `company`, `jobrole`, `skills`, `bio`, `photo`, `banner`, `open`, `exp`, `edu`, `certs`, and `projs`.
+- `GET /api/users/students` (alumni Bearer token required; returns student profile cards and existing connection-request status)
+- `GET /api/users/alumni` (student Bearer token required; returns registered alumni profiles)
+- `POST /api/users/students/:studentId/connect` (alumni Bearer token required; creates or returns a pending connection request)
+- `POST /api/mentorship/request` (student Bearer token required; body: `{ "alumniId" }`)
+- `GET /api/mentorship/student` (student Bearer token required; returns the student's mentorship request statuses)
+- `GET /api/mentorship/alumni/:alumniId` (alumni Bearer token required; returns requests addressed to that alumni with student profiles)
+- `PUT /api/mentorship/status/:requestId` (alumni Bearer token required; body: `{ "status": "accepted" | "rejected" }`)
 
-Only authentication and basic profile persistence are connected in this initial backend. Jobs, mentorship, applications, notifications, mock interviews, chat, and AI resume analysis still need their own API endpoints and frontend integration; the frontend's other demo features are intentionally not switched off.
+Authentication, profile updates, student/alumni directories, alumni connection requests, and mentorship requests are connected to MongoDB. Jobs, applications, notifications, mock interviews, chat, and AI resume analysis still use demo data until their APIs are implemented.
 
 ## Security notes
 - Never share or commit `.env`.

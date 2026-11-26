@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { request } from '../services/api.js';
-import { JOBS0, INBOX0, NOTES0 } from '../data/demo.js';
+import { JOBS0, NOTES0 } from '../data/demo.js';
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -19,8 +19,20 @@ export function AppProvider({ children }) {
       .finally(() => setAuthLoading(false));
   }, []);
   const [jobs, setJobs] = useState(JOBS0);
+  const [students, setStudents] = useState(null);
+  const [studentsLoading, setStudentsLoading] = useState(false);
+  const [studentsError, setStudentsError] = useState('');
+  const studentsCache = useRef(null);
+  const studentsRequest = useRef(null);
+  const [alumni, setAlumni] = useState(null);
+  const [alumniLoading, setAlumniLoading] = useState(false);
+  const [alumniError, setAlumniError] = useState('');
+  const alumniCache = useRef(null);
+  const alumniRequest = useRef(null);
+  const studentMentorshipRequest = useRef(null);
+  const alumniMentorshipRequest = useRef(null);
   const [reqs, setReqs] = useState([]); // student's mentorship requests
-  const [inbox, setInbox] = useState(INBOX0); // alumni's incoming requests
+  const [inbox, setInbox] = useState([]);
   const [notes, setNotes] = useState(NOTES0);
   const [apps, setApps] = useState([]);
   const [mocks, setMocks] = useState([]);
@@ -36,6 +48,141 @@ export function AppProvider({ children }) {
   const notify = (x) => setNotes((n) => [{ id: Date.now() + Math.random(), x, r: false, t: Date.now() }, ...n]);
   const openModal = (node) => setModal(node);
   const closeModal = () => setModal(null);
+  const loadStudents = useCallback(() => {
+    const token = localStorage.getItem('nexbridge_token');
+    if (!token) return Promise.resolve(null);
+    if (studentsCache.current && studentsCache.current.token === token) {
+      return Promise.resolve(studentsCache.current.data);
+    }
+    if (studentsRequest.current && studentsRequest.current.token === token) {
+      return studentsRequest.current.promise;
+    }
+
+    setStudentsLoading(true);
+    setStudentsError('');
+    const promise = request('/api/users/students', { token })
+      .then(({ students: result }) => {
+        if (localStorage.getItem('nexbridge_token') === token) {
+          studentsCache.current = { token, data: result };
+          setStudents(result);
+        }
+        return result;
+      })
+      .catch((error) => {
+        if (localStorage.getItem('nexbridge_token') === token) setStudentsError(error.message);
+        return null;
+      })
+      .finally(() => {
+        if (studentsRequest.current && studentsRequest.current.promise === promise) {
+          studentsRequest.current = null;
+          setStudentsLoading(false);
+        }
+      });
+    studentsRequest.current = { token, promise };
+    return promise;
+  }, []);
+  const loadAlumni = useCallback(() => {
+    const token = localStorage.getItem('nexbridge_token');
+    if (!token) return Promise.resolve(null);
+    if (alumniCache.current && alumniCache.current.token === token) {
+      return Promise.resolve(alumniCache.current.data);
+    }
+    if (alumniRequest.current && alumniRequest.current.token === token) {
+      return alumniRequest.current.promise;
+    }
+
+    setAlumniLoading(true);
+    setAlumniError('');
+    const promise = request('/api/users/alumni', { token })
+      .then(({ alumni: result }) => {
+        if (localStorage.getItem('nexbridge_token') === token) {
+          alumniCache.current = { token, data: result };
+          setAlumni(result);
+        }
+        return result;
+      })
+      .catch((error) => {
+        if (localStorage.getItem('nexbridge_token') === token) setAlumniError(error.message);
+        return null;
+      })
+      .finally(() => {
+        if (alumniRequest.current && alumniRequest.current.promise === promise) {
+          alumniRequest.current = null;
+          setAlumniLoading(false);
+        }
+      });
+    alumniRequest.current = { token, promise };
+    return promise;
+  }, []);
+  const loadStudentMentorshipRequests = useCallback(() => {
+    const token = localStorage.getItem('nexbridge_token');
+    if (!token) return Promise.resolve([]);
+    if (studentMentorshipRequest.current && studentMentorshipRequest.current.token === token) {
+      return studentMentorshipRequest.current.promise;
+    }
+
+    const promise = request('/api/mentorship/student', { token })
+      .then(({ requests }) => {
+        if (localStorage.getItem('nexbridge_token') === token) {
+          const next = requests.map((item) => ({ id: item.id, aid: item.alumniId, status: item.status }));
+          setReqs(next);
+          return next;
+        }
+        return [];
+      })
+      .finally(() => {
+        if (studentMentorshipRequest.current && studentMentorshipRequest.current.promise === promise) {
+          studentMentorshipRequest.current = null;
+        }
+      });
+    studentMentorshipRequest.current = { token, promise };
+    return promise;
+  }, []);
+  const loadAlumniMentorshipRequests = useCallback(() => {
+    const token = localStorage.getItem('nexbridge_token');
+    if (!token || !user?.id) return Promise.resolve([]);
+    if (alumniMentorshipRequest.current && alumniMentorshipRequest.current.token === token) {
+      return alumniMentorshipRequest.current.promise;
+    }
+
+    const promise = request(`/api/mentorship/alumni/${user.id}`, { token })
+      .then(({ requests }) => {
+        if (localStorage.getItem('nexbridge_token') === token) {
+          setInbox(requests);
+          return requests;
+        }
+        return [];
+      })
+      .finally(() => {
+        if (alumniMentorshipRequest.current && alumniMentorshipRequest.current.promise === promise) {
+          alumniMentorshipRequest.current = null;
+        }
+      });
+    alumniMentorshipRequest.current = { token, promise };
+    return promise;
+  }, [user?.id]);
+  const createMentorshipRequest = async (alumniId) => {
+    const token = localStorage.getItem('nexbridge_token');
+    const { request: created } = await request('/api/mentorship/request', {
+      method: 'POST',
+      body: { alumniId },
+      token,
+    });
+    const next = { id: created._id || created.id, aid: created.alumniId, status: created.status };
+    setReqs((current) => [...current.filter((item) => item.aid !== next.aid), next]);
+    return next;
+  };
+  const updateMentorshipRequest = async (requestId, status) => {
+    const token = localStorage.getItem('nexbridge_token');
+    const { request: updated } = await request(`/api/mentorship/status/${requestId}`, {
+      method: 'PUT',
+      body: { status },
+      token,
+    });
+    setInbox((current) => current.map((item) => item.id === requestId ? { ...item, status: updated.status } : item));
+    setReqs((current) => current.map((item) => item.id === requestId ? { ...item, status: updated.status } : item));
+    return updated;
+  };
 
   const login = async ({ name, email, password, role, isRegister }) => {
   const endpoint = isRegister
@@ -63,8 +210,17 @@ const logout = () => {
   setUser(null);
   setModal(null);
 };
-  // TODO(api): PUT the profile (and photo/banner uploads) to the server, then update from the response
-  const updateProfile = (patch) => setUser((u) => ({ ...u, ...patch }));
+  const updateProfile = async (patch) => {
+    const token = localStorage.getItem('nexbridge_token');
+    const { user: updatedUser } = await request('/api/profile', {
+      method: 'PUT',
+      body: patch,
+      token,
+    });
+    const nextUser = { ...BLANK, ...updatedUser, id: updatedUser.id || updatedUser._id };
+    setUser(nextUser);
+    return nextUser;
+  };
 
   const apply = (j) => {
     if (user.role !== 'student') { toast('Only students can apply'); return false; }
@@ -77,7 +233,7 @@ const logout = () => {
   const updateMock = (id, p) => setMocks((ms) => ms.map((m) => (m.id === id ? { ...m, ...(typeof p === 'function' ? p(m) : p) } : m)));
 
   return (
-    <Ctx.Provider value={{ user, authLoading, login, logout, updateProfile, jobs, setJobs, reqs, setReqs, inbox, setInbox, notes, setNotes, notify, apps, setApps, apply, mocks, setMocks, updateMock, resume, setResume, toasts, toast, modal, openModal, closeModal }}>
+    <Ctx.Provider value={{ user, authLoading, login, logout, updateProfile, jobs, setJobs, students, setStudents, studentsLoading, studentsError, loadStudents, alumni, setAlumni, alumniLoading, alumniError, loadAlumni, reqs, loadStudentMentorshipRequests, createMentorshipRequest, inbox, loadAlumniMentorshipRequests, updateMentorshipRequest, notes, setNotes, notify, apps, setApps, apply, mocks, setMocks, updateMock, resume, setResume, toasts, toast, modal, openModal, closeModal }}>
       {children}
     </Ctx.Provider>
   );

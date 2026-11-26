@@ -18,7 +18,8 @@ function FormModal({ title, fields, vals, onSave }) {
   const { closeModal, toast } = useApp();
   const [v, setV] = useState({ ...vals });
   const [err, setErr] = useState('');
-  const save = () => {
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
     let er = '';
     const out = {};
     fields.forEach(([k, l, t, , req]) => {
@@ -29,9 +30,16 @@ function FormModal({ title, fields, vals, onSave }) {
       else if (t === 'tel' && x && !/^[+\d][\d\s-]{6,}$/.test(x)) er = 'Enter a valid phone number';
     });
     if (er) return setErr(er);
-    onSave(out);
-    closeModal();
-    toast('Saved');
+    setSaving(true);
+    try {
+      await onSave(out);
+      closeModal();
+      toast('Saved');
+    } catch (error) {
+      setErr(error.message);
+    } finally {
+      setSaving(false);
+    }
   };
   return (
     <>
@@ -45,7 +53,7 @@ function FormModal({ title, fields, vals, onSave }) {
         </div>
       ))}
       <div className="err">{err}</div>
-      <div className="row" style={{ marginTop: 12, justifyContent: 'flex-end' }}><button className="btn o" onClick={closeModal}>Cancel</button><button className="btn" onClick={save}>Save</button></div>
+      <div className="row" style={{ marginTop: 12, justifyContent: 'flex-end' }}><button className="btn o" onClick={closeModal} disabled={saving}>Cancel</button><button className="btn" onClick={save} disabled={saving}>{saving ? 'Saving...' : 'Save'}</button></div>
     </>
   );
 }
@@ -70,19 +78,22 @@ export default function Profile() {
       fl = fl.map((f) => (f[0] === 'year' ? ['year', al ? 'Graduation year' : 'Current year'] : f));
     }
     const vals = c.list ? (i !== undefined ? p[c.list][i] : {}) : p;
-    // TODO(api): PUT the profile section to the server, then update local state from the response
     openModal(<FormModal title={(c.list && i === undefined ? 'Add ' : '') + c.t} fields={fl} vals={vals} onSave={(out) => {
-      if (c.list) { const arr = [...p[c.list]]; if (i !== undefined) arr[i] = out; else arr.push(out); updateProfile({ [c.list]: arr }); }
-      else updateProfile(out);
+      if (c.list) { const arr = [...p[c.list]]; if (i !== undefined) arr[i] = out; else arr.push(out); return updateProfile({ [c.list]: arr }); }
+      return updateProfile(out);
     }} />);
   };
-  const remove = (k, i) => confirm('Remove entry', 'Remove this entry from your profile?', () => { const l = PS[k].list; updateProfile({ [l]: p[l].filter((_, j) => j !== i) }); toast('Removed'); });
+  const remove = (k, i) => confirm('Remove entry', 'Remove this entry from your profile?', async () => {
+    const l = PS[k].list;
+    try { await updateProfile({ [l]: p[l].filter((_, j) => j !== i) }); toast('Removed'); }
+    catch (error) { toast(error.message); }
+  });
   const upload = (key, w, h, max) => async (e) => {
     const f = e.target.files[0];
     e.target.value = '';
     if (!f) return;
     if (f.size > max * 1024 * 1024) return toast(`Image must be under ${max} MB`);
-    try { updateProfile({ [key]: await imgToDataUrl(f, w, h, key === 'banner' ? 0.82 : 0.85) }); toast(key === 'banner' ? 'Cover photo updated' : 'Photo updated'); }
+    try { await updateProfile({ [key]: await imgToDataUrl(f, w, h, key === 'banner' ? 0.82 : 0.85) }); toast(key === 'banner' ? 'Cover photo updated' : 'Photo updated'); }
     catch (er) { toast(er.message); }
   };
   const List = ({ k, arr, render }) => arr.length ? arr.map((x, i) => (
@@ -97,7 +108,10 @@ export default function Profile() {
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <div style={{ height: 150, position: 'relative', background: p.banner ? `url(${p.banner}) center/cover` : 'linear-gradient(135deg,var(--pr),var(--ac))' }}>
           <label className="btn sm cvb" htmlFor="bn" style={{ top: 12, cursor: 'pointer' }}>📷 {p.banner ? 'Change cover' : 'Add cover photo'}</label>
-          {p.banner && <button className="btn sm cvb" style={{ top: 52 }} onClick={() => { updateProfile({ banner: '' }); toast('Cover removed'); }}>Remove cover</button>}
+          {p.banner && <button className="btn sm cvb" style={{ top: 52 }} onClick={async () => {
+            try { await updateProfile({ banner: '' }); toast('Cover removed'); }
+            catch (error) { toast(error.message); }
+          }}>Remove cover</button>}
           <input type="file" id="bn" accept="image/*" hidden onChange={upload('banner', 1200, 300, 8)} />
         </div>
         <div style={{ padding: '0 22px 22px' }}>
@@ -105,7 +119,10 @@ export default function Profile() {
             <div className="pav">{p.photo ? <img src={p.photo} alt="Profile" /> : ini(p.name)}</div>
             <div className="row wrap" style={{ marginTop: 12 }}>
               <label className="btn sm" htmlFor="ph" style={{ cursor: 'pointer' }}>{p.photo ? 'Change photo' : 'Upload photo'}</label>
-              {p.photo && <button className="btn sm o" onClick={() => { updateProfile({ photo: '' }); toast('Photo removed'); }}>Remove</button>}
+              {p.photo && <button className="btn sm o" onClick={async () => {
+                try { await updateProfile({ photo: '' }); toast('Photo removed'); }
+                catch (error) { toast(error.message); }
+              }}>Remove</button>}
               <input type="file" id="ph" accept="image/*" hidden onChange={upload('photo', 256, 256, 5)} />
               <button className="btn sm o" onClick={() => edit('intro')}>Edit intro</button>
             </div>

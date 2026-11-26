@@ -6,9 +6,9 @@ import { ini } from '../utils.js';
 
 export const NAV = {
   student: [['dashboard', 'Dashboard'], ['alumni', 'Find Alumni'], ['requests', 'My Requests'], ['resume', 'Resume & AI Match'], ['jobs', 'Jobs & Internships'], ['applications', 'My Applications'], ['mock', 'Mock Interviews'], ['notifications', 'Notifications'], ['profile', 'My Profile']],
-  alumni: [['dashboard', 'Dashboard'], ['inbox', 'Mentorship Requests'], ['mock-requests', 'Interview Requests'], ['post', 'Post Opportunity'], ['my-posts', 'My Posts'], ['applicants', 'Applicants'], ['jobs', 'Browse Jobs'], ['notifications', 'Notifications'], ['profile', 'My Profile']],
+  alumni: [['dashboard', 'Dashboard'], ['explore-students', 'Explore Students'], ['inbox', 'Mentorship Requests'], ['mock-requests', 'Interview Requests'], ['post', 'Post Opportunity'], ['my-posts', 'My Posts'], ['applicants', 'Applicants'], ['jobs', 'Browse Jobs'], ['notifications', 'Notifications'], ['profile', 'My Profile']],
 };
-const NI = { dashboard: '🏠', alumni: '🔎', requests: '🤝', resume: '✨', jobs: '💼', applications: '📄', mock: '🎤', notifications: '🔔', profile: '👤', inbox: '📥', 'mock-requests': '🎤', post: '➕', 'my-posts': '🗂️', applicants: '👥' };
+const NI = { dashboard: '🏠', alumni: '🔎', 'explore-students': '🎓', requests: '🤝', resume: '✨', jobs: '💼', applications: '📄', mock: '🎤', notifications: '🔔', profile: '👤', inbox: '📥', 'mock-requests': '🎤', post: '➕', 'my-posts': '🗂️', applicants: '👥' };
 
 export default function Layout() {
   const { user, logout, notes, toasts, modal, closeModal, toast } = useApp();

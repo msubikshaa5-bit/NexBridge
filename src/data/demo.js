@@ -1,22 +1,10 @@
 // SAMPLE DATA ONLY (development). Replace each export with real API data via services/api.js.
-export const ALUMNI = [
-  { id: 1, n: 'Priya Raman', c: 'Zoho', r: 'Software Engineer', y: 2018, s: ['React', 'Node.js', 'System Design'] },
-  { id: 2, n: 'Arun Kumar', c: 'Google', r: 'Data Scientist', y: 2016, s: ['Python', 'ML', 'SQL'] },
-  { id: 3, n: 'Divya Lakshmi', c: 'TCS', r: 'Product Manager', y: 2017, s: ['Strategy', 'Agile', 'UX'] },
-  { id: 4, n: 'Karthik Selvam', c: 'Amazon', r: 'Software Engineer', y: 2019, s: ['Java', 'AWS', 'DSA'] },
-  { id: 5, n: 'Meena Sundar', c: 'Zoho', r: 'UI/UX Designer', y: 2020, s: ['Figma', 'Research', 'CSS'] },
-  { id: 6, n: 'Vignesh Babu', c: 'Microsoft', r: 'Cloud Engineer', y: 2015, s: ['Azure', 'DevOps', 'Go'] },
-];
 export const JOBS0 = [
   { id: 1, t: 'internship', ti: 'Frontend Intern', c: 'Zoho', l: 'Chennai', e: 'Final year, CGPA 7+', by: 1, skills: ['React', 'JavaScript', 'CSS', 'Git'] },
   { id: 2, t: 'job', ti: 'Associate Data Analyst', c: 'Google', l: 'Bengaluru', e: '0-1 yrs, SQL + Python', by: 2, skills: ['Python', 'SQL', 'Machine Learning'] },
   { id: 3, t: 'job', ti: 'Software Engineer I', c: 'Amazon', l: 'Hyderabad', e: '2025/2026 batch', by: 4, skills: ['Java', 'DSA', 'AWS', 'System Design'] },
   { id: 4, t: 'internship', ti: 'UX Design Intern', c: 'Zoho', l: 'Remote', e: 'Portfolio required', by: 5, skills: ['Figma', 'CSS', 'UX Research'] },
   { id: 5, t: 'internship', ti: 'Cloud Intern', c: 'Microsoft', l: 'Pune', e: 'Pre-final year', by: 6, skills: ['Azure', 'Docker', 'Git'] },
-];
-export const INBOX0 = [
-  { id: 1, n: 'Ravi Shankar', d: 'CSE, 2026', m: 'Need guidance on cracking product company interviews.', st: 'pending' },
-  { id: 2, n: 'Sneha Iyer', d: 'IT, 2027', m: 'Looking for a mentor in web development.', st: 'pending' },
 ];
 export const NOTES0 = [
   { id: 1, x: 'Welcome to NexBridge! Complete your profile to get started.', r: false, t: Date.now() - 5 * 3600e3 },

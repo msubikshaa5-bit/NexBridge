@@ -1,26 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.jsx';
-import { ALUMNI, QS } from '../data/demo.js';
+import { QS } from '../data/demo.js';
 import { useConfirm } from '../components/ui.jsx';
 import { FeedbackModal } from './Mock.jsx';
 
 // In-platform interview room. Chat is local state for now: see BACKEND_PLAN.md for Socket.io + WebRTC.
 export default function Room() {
   const { id } = useParams();
-  const { mocks, user, updateMock, notify, openModal } = useApp();
+  const { mocks, user, alumni, loadAlumni, updateMock, notify, openModal } = useApp();
   const nav = useNavigate();
   const confirm = useConfirm();
   const m = mocks.find((x) => String(x.id) === id);
   const [now, setNow] = useState(Date.now());
   const [txt, setTxt] = useState('');
   const box = useRef(null);
+  useEffect(() => { if (user.role === 'student') loadAlumni(); }, [loadAlumni, user.role]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [m?.chat?.length]);
   if (!m || m.status === 'pending' || m.status === 'declined') return <Navigate to="/app/dashboard" replace />;
 
   const al = user.role === 'alumni';
-  const a = ALUMNI.find((x) => x.id === m.aid);
+  const a = al ? user : alumni?.find((x) => x.id === m.aid);
   const sec = Math.max(0, Math.floor((now - (m.start || now)) / 1000));
   const clock = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
   const leave = () => nav(al ? '/app/mock-requests' : '/app/mock');
@@ -36,7 +37,7 @@ export default function Room() {
   return (
     <>
       <div className="row sp wrap">
-        <div><h1>Interview Room</h1><p className="mu">{m.topic} · {m.who} with {a.n}</p></div>
+        <div><h1>Interview Room</h1><p className="mu">{m.topic} · {m.who} with {a?.name || 'Alumni mentor'}</p></div>
         <div className="row"><span className="tag pending">{clock}</span>{al && m.status === 'scheduled' && <button className="btn er sm" onClick={end}>End interview</button>}<button className="btn o sm" onClick={leave}>Leave</button></div>
       </div>
       <div className="rm">

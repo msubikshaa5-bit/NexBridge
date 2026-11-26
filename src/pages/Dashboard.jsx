@@ -1,6 +1,7 @@
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.jsx';
-import { ALUMNI, STAGES } from '../data/demo.js';
+import { STAGES } from '../data/demo.js';
 import JobCard from '../components/JobCard.jsx';
 import { RequestMockModal, useJoin } from './Mock.jsx';
 import { ago, fmt, ini, nty, stc, strength } from '../utils.js';
@@ -11,15 +12,24 @@ const SH = ({ t, to }) => {
 };
 
 export default function Dashboard() {
-  const { user, jobs, reqs, inbox, apps, mocks, notes, openModal } = useApp();
+  const { user, jobs, reqs, inbox, apps, mocks, notes, openModal, loadStudents, loadAlumni, loadStudentMentorshipRequests, loadAlumniMentorshipRequests, alumni, toast } = useApp();
   const nav = useNavigate();
   const join = useJoin();
   const al = user.role === 'alumni';
+  useEffect(() => {
+    if (al) {
+      loadStudents();
+      loadAlumniMentorshipRequests().catch((error) => toast(error.message));
+    } else {
+      loadAlumni();
+      loadStudentMentorshipRequests().catch((error) => toast(error.message));
+    }
+  }, [al, loadStudents, loadAlumni, loadStudentMentorshipRequests, loadAlumniMentorshipRequests, toast]);
   const pc = strength(user);
   const d = new Date(), hr = d.getHours();
   const gr = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
   const first = user.name.split(' ')[0];
-  const pend = inbox.filter((r) => r.st === 'pending');
+  const pend = inbox.filter((r) => r.status === 'pending');
   const next = mocks.filter((m) => m.status === 'scheduled' && m.date).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
   const nd = next ? new Date(`${next.date}T${next.time}`) : null;
 
@@ -57,7 +67,7 @@ export default function Dashboard() {
         <div>
           {al ? (
             <div className="card"><h3>📥 Pending requests</h3>
-              {pend.slice(0, 3).map((r) => <div key={r.id} className="act"><div className="av" style={{ width: 34, height: 34, fontSize: 12 }}>{ini(r.n)}</div><div style={{ flex: 1, minWidth: 0 }}><b>{r.n}</b><div className="mu" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.m}</div></div></div>)}
+              {pend.slice(0, 3).map((r) => <div key={r.id} className="act"><div className="av" style={{ width: 34, height: 34, fontSize: 12 }}>{ini(r.studentId?.name || 'Student')}</div><div style={{ flex: 1, minWidth: 0 }}><b>{r.studentId?.name || 'Student profile unavailable'}</b><div className="mu" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[r.studentId?.dept, r.studentId?.year].filter(Boolean).join(' · ') || 'Mentorship request'}</div></div></div>)}
               {!pend.length && <p className="mu" style={{ marginTop: 8 }}>All caught up 🎉</p>}
               <button className="btn sm o" style={{ marginTop: 10 }} onClick={() => nav('/app/inbox')}>Open inbox →</button>
             </div>
@@ -71,7 +81,7 @@ export default function Dashboard() {
           <div className="card"><h3>📅 Next mock interview</h3>
             {next ? (
               <>
-                <div className="row" style={{ marginTop: 12 }}><div className="db"><b>{nd.getDate()}</b><span>{nd.toLocaleString('en-IN', { month: 'short' })}</span></div><div style={{ flex: 1, minWidth: 0 }}><b>{next.topic}</b><div className="mu">{fmt(next.date, next.time)} · with {al ? next.who : ALUMNI.find((x) => x.id === next.aid).n}</div></div></div>
+                <div className="row" style={{ marginTop: 12 }}><div className="db"><b>{nd.getDate()}</b><span>{nd.toLocaleString('en-IN', { month: 'short' })}</span></div><div style={{ flex: 1, minWidth: 0 }}><b>{next.topic}</b><div className="mu">{fmt(next.date, next.time)} · with {al ? next.who : alumni?.find((x) => x.id === next.aid)?.name || 'your alumni mentor'}</div></div></div>
                 <button className="btn sm ac" style={{ marginTop: 12 }} onClick={() => join(next)}>Join room</button>
               </>
             ) : (
